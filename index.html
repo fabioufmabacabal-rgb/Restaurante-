@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restaurante ESP32 — Pedidos por mesa direto pra cozinha</title>
+<style>
+  body{font-family:system-ui,Arial,sans-serif;margin:0;background:#0f172a;color:#f8fafc}
+  .wrap{max-width:760px;margin:0 auto;padding:32px 20px 48px}
+  h1{font-size:32px;margin:0 0 8px}
+  p{color:#cbd5e1;line-height:1.6}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:28px 0}
+  a.card{display:block;background:#1e293b;border:1px solid #334155;border-radius:14px;padding:20px;color:#f8fafc;text-decoration:none}
+  a.card:hover{border-color:#facc15}
+  .emoji{font-size:34px}
+  .card b{display:block;font-size:19px;margin:8px 0 4px}
+  .card span{color:#94a3b8;font-size:14px;line-height:1.45}
+  .note{background:#172554;border:1px solid #1d4ed8;border-radius:12px;padding:16px;color:#dbeafe;line-height:1.6}
+  code{background:#020617;padding:2px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🍽️ Restaurante ESP32</h1>
+  <p>Sistema completo de pedidos rodando <b>100% num ESP32</b>: sem servidor pago, sem mensalidade e sem aplicativo pra instalar. O garçom faz o pedido pelo celular, a cozinha e o churrasco veem na hora, e cada pedido novo pode imprimir sozinho na impressora térmica.</p>
+
+  <p><b>Veja a demonstração</b> — são as mesmas telas do sistema, com dados de exemplo:</p>
+  <div class="grid">
+    <a class="card" href="demo-garcom.html"><div class="emoji">🧑‍🍳</div><b>Garçom</b><span>Escolhe a mesa, monta o pedido e envia pra cozinha</span></a>
+    <a class="card" href="demo-cozinha.html"><div class="emoji">🍳</div><b>Cozinha</b><span>Pedidos em ordem de chegada, com alerta sonoro</span></a>
+    <a class="card" href="demo-churrasco.html"><div class="emoji">🔥</div><b>Churrasco</b><span>Um cartão por mesa; despacha e avisa a cozinha</span></a>
+    <a class="card" href="demo-impressora.html"><div class="emoji">🖨️</div><b>Impressora</b><span>Ticket térmico automático a cada pedido novo</span></a>
+    <a class="card" href="demo-admin.html"><div class="emoji">⚙️</div><b>Admin</b><span>Cardápio, preços e relatório do dia</span></a>
+  </div>
+
+  <div class="note">
+    <b>Pra rodar de verdade:</b> grave o arquivo <code>restaurante-esp32.ino</code> num ESP32 (Arduino IDE + biblioteca ArduinoJson), colocando o nome e a senha do Wi-Fi do restaurante no topo do código. Depois é só abrir <code>http://restaurante.local</code> em qualquer aparelho na mesma rede. O passo a passo completo está no README do repositório.
+  </div>
+</div>
+</body>
+</html>

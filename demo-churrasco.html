@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO — Churrasco: fila da brasa</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Arial,Helvetica,sans-serif;background:#1e1e24;color:#f5f5f5;padding:18px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+  h1{font-size:30px}
+  .contador{background:#c0392b;color:#fff;padding:8px 18px;border-radius:30px;font-size:19px;font-weight:bold}
+  .lista{display:flex;flex-direction:column;gap:16px}
+  .mesa-cartao{background:#fff;color:#222;border-radius:14px;padding:16px 18px;border-top:10px solid #e67e22}
+  .mesa-cartao.atrasado{border-top-color:#e74c3c}
+  .mesa-cartao.novo{animation:piscar 1s ease-in-out 6}
+  @keyframes piscar{50%{background:#fff3cd}}
+  .cabeca{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .posicao{background:#c0392b;color:#fff;font-size:22px;font-weight:bold;border-radius:50%;width:50px;height:50px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .mesa-nome{font-size:32px;font-weight:bold;line-height:1.1}
+  .mesa-sub{font-size:15px;color:#666}
+  .mesa-sub .tempo{font-weight:bold;color:#27ae60}
+  .atrasado .mesa-sub .tempo{color:#e74c3c}
+  .obs{background:#fff3cd;border:1px solid #f0d9a0;border-radius:8px;padding:8px 10px;font-size:16px;margin:8px 0}
+  .itens{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .item-linha{display:flex;align-items:center;gap:12px;background:#fdf2e9;border:2px solid #f0d9b5;border-radius:10px;padding:12px 14px}
+  .item-linha .qtd{font-size:24px;font-weight:bold;color:#e67e22;white-space:nowrap}
+  .item-linha .carne{font-size:24px;font-weight:bold;color:#c0392b}
+  .botao-despachar{width:100%;margin-top:14px;background:#27ae60;color:#fff;border:none;padding:18px;border-radius:12px;font-size:22px;font-weight:bold;cursor:pointer}
+  .botao-despachar:active{background:#1e8449;transform:scale(.995)}
+  .vazio{text-align:center;padding:70px 20px;font-size:24px;color:#aaa}
+  h2.feitos-titulo{margin:34px 0 12px;color:#aaa;font-size:20px}
+  .feito-item{background:#2a2a33;border-radius:10px;padding:12px 16px;margin-bottom:8px;color:#bbb;font-size:16px}
+  .aviso-som{font-size:14px;color:#aaa}
+  .totais{background:#2a2a33;border:2px solid #c0392b;border-radius:14px;padding:16px 18px;margin:14px 0 20px}
+  .totais h2{font-size:21px;margin-bottom:12px;color:#ff9d8a}
+  .totais-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 22px}
+  .total-item{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:19px;padding:6px 0;border-bottom:1px dashed #444}
+  .total-item b{font-size:27px;color:#ff9d8a;white-space:nowrap}
+  .totais-vazio{color:#aaa;font-size:17px}
+  .faixa-demo{background:#2c3e50;color:#fff;text-align:center;padding:8px;font-size:14px;border-radius:8px;margin-bottom:16px}
+  .simular{padding:12px 20px;border:none;border-radius:10px;background:#e67e22;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
+  .aviso-cozinha{display:none;position:fixed;left:16px;right:16px;bottom:16px;background:#27ae60;color:#fff;font-size:21px;font-weight:bold;text-align:center;padding:18px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.5);z-index:10}
+  @media (max-width:560px){
+    .mesa-nome{font-size:26px}
+    .item-linha .carne,.item-linha .qtd{font-size:20px}
+    .botao-despachar{font-size:19px;padding:16px}
+    .posicao{width:42px;height:42px;font-size:19px}
+  }
+  .ativar-som-overlay{position:fixed;inset:0;background:rgba(20,12,6,.88);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+  .ativar-som-btn{background:#27ae60;color:#fff;border:none;border-radius:18px;padding:28px 36px;font-size:28px;font-weight:bold;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.45);animation:pulsar-som 1.2s ease-in-out infinite;max-width:92vw}
+  .ativar-som-btn:active{background:#1e8449}
+  @keyframes pulsar-som{50%{transform:scale(1.05)}}
+  .ativar-som-overlay p{color:#fff;font-size:18px;max-width:480px}
+</style>
+</head>
+<body>
+<!-- O navegador bloqueia som automático: este botão libera o bip -->
+<div class="ativar-som-overlay" id="ativar-som">
+  <button class="ativar-som-btn" onclick="document.getElementById('ativar-som').style.display='none';if(window.ativarSom)ativarSom();">🔊 Toque aqui para ativar o som</button>
+  <p>Assim o bip toca quando chegar pedido novo com carne.</p>
+</div>
+<div class="faixa-demo">🧪 DEMONSTRAÇÃO — um cartão por mesa, na ordem de chegada, com os churrascos de cada mesa. Quando o churrasco da mesa ficar pronto, clica no botão verde "Despachar pra cozinha". Use o botão laranja pra simular um pedido novo.</div>
+<header>
+  <h1>🔥 Churrasco — Fila da brasa</h1>
+  <div class="contador" id="contador">0 mesas na fila</div>
+</header>
+<p class="aviso-som">Um cartão por mesa, por ordem de chegada. Ficou pronto o churrasco da mesa? Clica no botão "✔ Despachar pra cozinha" do cartão — ele sai da tela e a cozinha é avisada pra montar o pedido.</p>
+<div class="totais">
+  <h2>🥩 Soma pra separar (carnes que ainda faltam)</h2>
+  <div id="totais-conteudo"></div>
+</div>
+<p style="margin:12px 0"><button class="simular" onclick="simularPedido()">➕ Simular pedido novo</button></p>
+<div class="lista" id="fila"></div>
+<div class="vazio" id="vazio" style="display:none">Nenhum churrasco na fila 🎉 Brasa livre!</div>
+<h2 class="feitos-titulo">Mesas completas recentes (cozinha já avisada)</h2>
+<div id="feitos"></div>
+<div class="aviso-cozinha" id="aviso-cozinha"></div>
+
+<script>
+// Categoria do cardápio que alimenta esta tela (no ESP32 real, é a
+// constante CATEGORIA_CHURRASCO no topo do sketch).
+const CATEGORIA_CHURRASCO = "Churrasco";
+
+// Pedidos de exemplo (no ESP32 real, chegam dos celulares/tablets dos
+// garçons). Repare: só os itens de churrasco aparecem nos cartões — o
+// arroz baião e o resto ficam na cozinha. O pedido nº 5 não tem
+// churrasco, então nem entra na fila. "despachado" = unidades que já
+// saíram da brasa.
+let pedidos = [
+  {numero:4, mesa:3, pratos:2, obs:"Alcatra ao ponto", estado:'pendente', churrascoFeito:false, esperaSeg:1080,
+   itens:[{nome:"Alcatra na brasa", qtd:2, despachado:0, categoria:"Churrasco"},
+          {nome:"Linguiça toscana na brasa", qtd:1, despachado:0, categoria:"Churrasco"},
+          {nome:"Arroz baião", qtd:1, despachado:0, categoria:"Acompanhamentos"}]},
+  {numero:5, mesa:7, pratos:1, obs:"", estado:'pendente', churrascoFeito:false, esperaSeg:720,
+   itens:[{nome:"Prato feito (arroz, feijão, bife e salada)", qtd:1, despachado:0, categoria:"Pratos"},
+          {nome:"Refrigerante lata", qtd:1, despachado:0, categoria:"Bebidas"}]},
+  {numero:6, mesa:5, pratos:4, obs:"", estado:'pendente', churrascoFeito:false, esperaSeg:420,
+   itens:[{nome:"Alcatra na brasa", qtd:1, despachado:0, categoria:"Churrasco"},
+          {nome:"Frango na brasa", qtd:2, despachado:0, categoria:"Churrasco"},
+          {nome:"Arroz baião", qtd:2, despachado:0, categoria:"Acompanhamentos"}]},
+  {numero:7, mesa:9, pratos:3, tipo:'levar', obs:"Coração bem passado", estado:'pendente', churrascoFeito:false, esperaSeg:95,
+   itens:[{nome:"Coração de frango na brasa", qtd:3, despachado:0, categoria:"Churrasco"},
+          {nome:"Linguiça toscana na brasa", qtd:2, despachado:0, categoria:"Churrasco"}]},
+  {numero:3, mesa:5, pratos:2, obs:"", estado:'pendente', churrascoFeito:true, esperaSeg:1500,
+   itens:[{nome:"Fraldinha na brasa", qtd:2, despachado:2, categoria:"Churrasco"}]}
+];
+let proximoNumero = 8;
+let avisoTimer = null;
+// --- Som (bip) ---
+// O navegador só libera áudio depois que a pessoa toca na tela.
+// Por isso a tela abre com o botão grande "Toque aqui para ativar
+// o som": o primeiro toque cria/retoma o AudioContext, toca um
+// bip de teste e o botão some. Depois disso, os bips de pedido
+// novo/alerta tocam sozinhos.
+let audioCtx = null;
+let somAtivado = false;
+
+function ativarSom(){
+  // Fecha a tela primeiro: se o navegador bloquear o audio
+  // (acesso por http no IP da rede), a tela nunca fica travada.
+  const overlay = document.getElementById('ativar-som');
+  if (overlay) overlay.style.display = 'none';
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    somAtivado = true;
+    apitar();  // bip de teste: a pessoa ouve que o som liberou
+  }catch(e){ /* sem bip neste aparelho; o resto funciona normal */ }
+}
+
+// Se o navegador suspender o áudio (tela apagada, troca de aba),
+// qualquer toque seguinte retoma o contexto.
+document.addEventListener('click', () => {
+  // Se a tela de som foi fechada antes do script carregar, o
+  // primeiro toque em qualquer lugar ainda libera o bip.
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    somAtivado = true;
+  }catch(e){}
+});
+
+function apitar(){
+  if (!audioCtx) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  [0, 0.25, 0.5].forEach(atraso => {
+    const osc = audioCtx.createOscillator();
+    const ganho = audioCtx.createGain();
+    osc.frequency.value = 880;
+    osc.connect(ganho); ganho.connect(audioCtx.destination);
+    const t = audioCtx.currentTime + atraso;
+    ganho.gain.setValueAtTime(0.25, t);
+    ganho.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.start(t); osc.stop(t + 0.22);
+  });
+}
+
+function tempoTexto(seg){
+  if (seg < 60) return 'agora mesmo';
+  const min = Math.floor(seg / 60);
+  return 'há ' + min + (min === 1 ? ' minuto' : ' minutos');
+}
+
+function tipoBadge(p){
+  const levar = p.tipo === 'levar';
+  return '<div style="display:inline-block;margin-top:6px;padding:7px 16px;border-radius:20px;' +
+    'font-size:18px;font-weight:bold;color:#fff;background:' + (levar ? '#e67e22' : '#27ae60') + '">' +
+    (levar ? '🛍️ PARA LEVAR' : '🍽️ NO LOCAL') + '</div>';
+}
+
+function itensChurrasco(p){
+  return p.itens.filter(i => i.categoria === CATEGORIA_CHURRASCO);
+}
+
+// Cartões individualizados por mesa: um cartão por pedido pendente
+// que ainda tem churrasco pra despachar, na ordem de chegada. Os
+// itens são só leitura (quantidade + nome) e cada cartão tem UM
+// botão só: "✔ Despachar pra cozinha".
+function montarCartoes(){
+  const cartoes = [];
+  pedidos
+    .filter(p => (p.estado || 'pendente') === 'pendente' && !p.churrascoFeito)
+    .sort((a, b) => a.numero - b.numero)
+    .forEach(p => {
+      const itens = itensChurrasco(p)
+        .map(item => ({nome: item.nome, falta: item.qtd - (item.despachado || 0)}))
+        .filter(i => i.falta > 0);
+      if (itens.length) cartoes.push({pedido: p, itens: itens});
+    });
+  return cartoes;
+}
+
+// Soma de cada carne que ainda falta em todas as mesas, pra separar
+// as peças de uma vez. Diminui quando uma mesa é despachada.
+function desenharTotais(cartoes){
+  const soma = {};
+  cartoes.forEach(c => c.itens.forEach(i => {
+    soma[i.nome] = (soma[i.nome] || 0) + i.falta;
+  }));
+  const html = Object.keys(soma)
+    .sort((a, b) => soma[b] - soma[a])
+    .map(nome => '<div class="total-item"><span>' + nome + '</span><b>' + soma[nome] + 'x</b></div>')
+    .join('');
+  document.getElementById('totais-conteudo').innerHTML = cartoes.length
+    ? '<div class="totais-grade">' + html + '</div>'
+    : '<div class="totais-vazio">Nada pra separar agora 🎉</div>';
+}
+
+function mostrarAviso(texto){
+  const el = document.getElementById('aviso-cozinha');
+  el.textContent = texto;
+  el.style.display = 'block';
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => { el.style.display = 'none'; }, 6000);
+}
+
+function desenhar(){
+  const cartoes = montarCartoes();
+  const feitos = pedidos.filter(p => p.churrascoFeito).slice(-8).reverse();
+
+  const totalCarnes = cartoes.reduce((t, c) =>
+    t + c.itens.reduce((s, i) => s + i.falta, 0), 0);
+  document.getElementById('contador').textContent =
+    cartoes.length + (cartoes.length === 1 ? ' mesa' : ' mesas') +
+    ' · ' + totalCarnes + (totalCarnes === 1 ? ' carne' : ' carnes');
+  document.getElementById('vazio').style.display = cartoes.length ? 'none' : 'block';
+  desenharTotais(cartoes);
+
+  document.getElementById('fila').innerHTML = cartoes.map((c, idx) => {
+    const p = c.pedido;
+    const atrasado = p.esperaSeg > 900;
+    const novo = p.esperaSeg < 20;
+    const obs = p.obs ? '<div class="obs">📝 ' + p.obs + '</div>' : '';
+    const itens = c.itens.map(i =>
+      '<div class="item-linha"><span class="qtd">' + i.falta + 'x</span>' +
+      '<span class="carne">' + i.nome + '</span></div>'
+    ).join('');
+    return '<div class="mesa-cartao' + (atrasado ? ' atrasado' : '') + (novo ? ' novo' : '') + '">' +
+      '<div class="cabeca"><span class="posicao">' + (idx + 1) + 'º</span>' +
+      '<div><div class="mesa-nome">Mesa ' + p.mesa + '</div>' +
+      '<div class="mesa-sub">🍽️ ' + p.pratos + (p.pratos === 1 ? ' prato' : ' pratos') + '</div>' + tipoBadge(p) +
+      '<div class="mesa-sub">' +
+      ' · <span class="tempo">⏱️ ' + tempoTexto(p.esperaSeg) +
+      '</span> · Pedido nº ' + p.numero + '</div></div></div>' +
+      obs + '<div class="itens">' + itens + '</div>' +
+      '<button class="botao-despachar" onclick="despacharMesa(' + p.numero + ')">✔ Despachar pra cozinha</button></div>';
+  }).join('');
+
+  document.getElementById('feitos').innerHTML = feitos.map(p =>
+    '<div class="feito-item">🔥 Mesa ' + p.mesa + ' · 🍽️ ' + p.pratos +
+    (p.pratos === 1 ? ' prato' : ' pratos') + ' (pedido nº ' + p.numero + '): ' +
+    itensChurrasco(p).map(i => i.qtd + 'x ' + i.nome).join(', ') +
+    ' — cozinha avisada</div>'
+  ).join('');
+}
+
+// Um botão só por mesa: o churrasco daquela mesa ficou pronto, o
+// churrasqueiro despacha e o cartão sai da tela dele. No sistema
+// real, a cozinha recebe o alerta "🔥 Churrasco pronto — pode
+// preparar o arroz!" (apita e pisca) e sabe que é pra montar
+// aquele pedido; ele continua pendente lá até ela chamar o garçom.
+function despacharMesa(numero){
+  const p = pedidos.find(p => p.numero === numero);
+  if (!p || p.churrascoFeito) return;
+  itensChurrasco(p).forEach(i => { i.despachado = i.qtd; });
+  p.churrascoFeito = true;
+  mostrarAviso('🔥 Mesa ' + p.mesa + ' despachada — cozinha avisada: pode preparar o arroz!');
+  desenhar();
+}
+
+const exemplos = [
+  {mesa:11, pratos:2, obs:"", itens:[{nome:"Alcatra na brasa", qtd:2, despachado:0, categoria:"Churrasco"},
+                                      {nome:"Arroz baião", qtd:1, despachado:0, categoria:"Acompanhamentos"}]},
+  {mesa:4, pratos:3, obs:"Picanha malpassada", itens:[{nome:"Picanha na brasa", qtd:3, despachado:0, categoria:"Churrasco"}]},
+  {mesa:6, pratos:2, obs:"", itens:[{nome:"Linguiça toscana na brasa", qtd:2, despachado:0, categoria:"Churrasco"},
+                                     {nome:"Frango na brasa", qtd:1, despachado:0, categoria:"Churrasco"}]}
+];
+let indiceExemplo = 0;
+
+function simularPedido(){
+  const ex = exemplos[indiceExemplo++ % exemplos.length];
+  pedidos.push({numero: proximoNumero++, mesa: ex.mesa, pratos: ex.pratos, obs: ex.obs,
+                estado: 'pendente', churrascoFeito: false, esperaSeg: 0,
+                itens: JSON.parse(JSON.stringify(ex.itens))});
+  apitar();
+  desenhar();
+}
+
+// O tempo de espera avança sozinho, igual no sistema real
+setInterval(() => { pedidos.forEach(p => { if ((p.estado || 'pendente') === 'pendente' && !p.churrascoFeito) p.esperaSeg += 5; }); desenhar(); }, 5000);
+
+desenhar();
+</script>
+</body>
+</html>

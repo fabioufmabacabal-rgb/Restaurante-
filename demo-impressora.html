@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impressora — Pedidos (demonstração)</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Arial,Helvetica,sans-serif;background:#f6f1ea;color:#3a2a1a;padding:18px;max-width:760px;margin:0 auto}
+  h1{color:#8b2500;margin-bottom:6px}
+  p.ajuda{color:#776;margin-bottom:16px;line-height:1.4}
+  .demo{background:#fff3cd;border:2px solid #e6c34a;border-radius:12px;padding:13px 16px;margin-bottom:16px;font-weight:bold}
+  .controles{background:#fff;border-radius:12px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.08);display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+  .controles label{font-weight:bold;display:flex;align-items:center;gap:8px;cursor:pointer}
+  .controles input[type=checkbox]{width:24px;height:24px}
+  .controles select{padding:9px;border:1px solid #ddd;border-radius:8px;font-size:16px}
+  .simular{padding:13px 20px;border:none;border-radius:10px;background:#27ae60;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
+  #status{font-weight:bold;color:#1e8449}
+  .pedido{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.06);display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .pedido .cab{font-size:19px;font-weight:bold;color:#8b2500}
+  .pedido .det{font-size:14px;color:#666;margin-top:3px}
+  .selo-impresso{font-size:13px;font-weight:bold;color:#1e8449}
+  .selo-aguardando{font-size:13px;font-weight:bold;color:#c65d00}
+  .reimprimir{padding:13px 20px;border:none;border-radius:10px;background:#e67e22;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;flex-shrink:0}
+  #ticket{display:none}
+  @media print{
+    body{background:#fff;padding:0;max-width:none}
+    .nao-imprimir{display:none !important}
+    #ticket{display:block;font-family:'Courier New',monospace;color:#000}
+    #ticket .centro{text-align:center}
+    #ticket .grande{font-size:22px;font-weight:bold}
+    #ticket .medio{font-size:17px;font-weight:bold}
+    #ticket .linha{border-top:1px dashed #000;margin:7px 0}
+    #ticket .item{display:flex;justify-content:space-between;font-size:15px;margin:3px 0}
+    #ticket .obs{font-size:15px;font-weight:bold;margin:6px 0}
+    #ticket .total{display:flex;justify-content:space-between;font-size:18px;font-weight:bold}
+  }
+</style>
+<style id="papel">@page{size:80mm auto;margin:2mm}</style>
+</head>
+<body>
+<div class="nao-imprimir">
+  <h1>🖨️ Impressora de pedidos</h1>
+  <div class="demo">🧪 DEMONSTRAÇÃO — dados de exemplo. No sistema real, esta tela fica aberta no computador ligado à impressora térmica e cada pedido novo imprime sozinho. Aqui, "Reimprimir" abre a janela de impressão do navegador pra você ver o ticket.</div>
+  <p class="ajuda">Pra imprimir sem a janela de confirmação toda vez, o Chrome do computador da impressora deve ser aberto em modo quiosque de impressão (<b>--kiosk-printing</b>) — passo a passo no guia do sistema.</p>
+  <div class="controles">
+    <label><input type="checkbox" id="auto" checked onchange="mudouAuto()"> Imprimir automaticamente</label>
+    <label>Papel:
+      <select id="largura" onchange="mudouLargura()">
+        <option value="80" selected>80mm</option>
+        <option value="58">58mm</option>
+      </select>
+    </label>
+    <button class="simular" onclick="simularPedido()">➕ Simular pedido novo</button>
+    <span id="status"></span>
+  </div>
+  <div id="lista"></div>
+</div>
+<div id="ticket"></div>
+
+<script>
+// ---- Dados de exemplo (no ESP32 vêm de /api/pedidos) ----
+let pedidos = [
+  {numero:1, mesa:3, pratos:4, estado:'pendente', impresso:true, hora:'13/12/2026 19:05',
+   obs:'ponto da carne malpassado',
+   itens:[{nome:'Alcatra na brasa',qtd:2,preco:38},{nome:'Arroz baião',qtd:2,preco:18},{nome:'Suco natural 400ml',qtd:4,preco:8}]},
+  {numero:2, mesa:5, pratos:2, estado:'pendente', impresso:true, hora:'13/12/2026 19:12',
+   obs:'', itens:[{nome:'Prato feito (arroz, feijão, bife e salada)',qtd:2,preco:22},{nome:'Refrigerante lata',qtd:2,preco:6}]},
+  {numero:3, mesa:9, pratos:3, tipo:'levar', estado:'pendente', impresso:false, hora:'13/12/2026 19:20',
+   obs:'sem cebola', itens:[{nome:'Picanha na brasa',qtd:1,preco:45},{nome:'Linguiça toscana na brasa',qtd:2,preco:22}]}
+];
+let proximoNumero = 4;
+let filaImpressao = [];
+let imprimindo = false;
+let autoLigado = true;
+
+function reais(v){ return 'R$ ' + (v||0).toFixed(2).replace('.', ','); }
+function esc(t){ const d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; }
+function totalPedido(p){ return p.itens.reduce((s,i) => s + i.qtd * (i.preco||0), 0); }
+
+function mudouAuto(){
+  autoLigado = document.getElementById('auto').checked;
+  document.getElementById('status').textContent =
+    autoLigado ? 'Automática ligada' : 'Automática desligada';
+  if (autoLigado) enfileirarPendentes();
+}
+function mudouLargura(){
+  const mm = document.getElementById('largura').value;
+  document.getElementById('papel').textContent =
+    '@page{size:' + mm + 'mm auto;margin:2mm}';
+}
+
+function montarTicket(p){
+  let html = '<div class="centro grande">RESTAURANTE</div>' +
+    '<div class="centro medio">PEDIDO Nº ' + p.numero + '</div>' +
+    '<div class="linha"></div>' +
+    '<div class="medio">MESA ' + p.mesa + ' — ' + (p.pratos||1) +
+      ((p.pratos||1) === 1 ? ' prato' : ' pratos') + '</div>' +
+    '<div class="centro grande">' +
+    (p.tipo === 'levar' ? '*** PARA LEVAR ***' : 'CONSUMIR NO LOCAL') + '</div>';
+  if (p.hora) html += '<div>' + esc(p.hora) + '</div>';
+  html += '<div class="linha"></div>';
+  p.itens.forEach(i => {
+    html += '<div class="item"><span>' + i.qtd + 'x ' + esc(i.nome) +
+      '</span><span>' + reais(i.qtd * (i.preco||0)) + '</span></div>';
+  });
+  if (p.obs) html += '<div class="obs">OBS: ' + esc(p.obs) + '</div>';
+  html += '<div class="linha"></div>' +
+    '<div class="total"><span>TOTAL</span><span>' + reais(totalPedido(p)) + '</span></div>' +
+    '<div class="linha"></div>' +
+    '<div class="centro">.</div>';
+  return html;
+}
+
+function imprimirProximo(){
+  if (imprimindo || !filaImpressao.length) return;
+  const numero = filaImpressao.shift();
+  const p = pedidos.find(x => x.numero === numero);
+  if (!p){ imprimirProximo(); return; }
+  imprimindo = true;
+  document.getElementById('ticket').innerHTML = montarTicket(p);
+  document.getElementById('status').textContent = 'Imprimindo pedido nº ' + numero + '...';
+  let terminou = false;
+  const fim = () => {
+    if (terminou) return; terminou = true;
+    window.removeEventListener('afterprint', fim);
+    p.impresso = true;   // no ESP32: POST /api/pedido/impresso
+    imprimindo = false;
+    document.getElementById('status').textContent = autoLigado ? 'Automática ligada' : '';
+    desenhar();
+    imprimirProximo();
+  };
+  window.addEventListener('afterprint', fim);
+  setTimeout(fim, 4000);
+  window.print();
+}
+
+function reimprimir(numero){
+  if (!filaImpressao.includes(numero)) filaImpressao.push(numero);
+  imprimirProximo();
+}
+
+function enfileirarPendentes(){
+  pedidos
+    .filter(p => !p.impresso && p.estado !== 'concluido')
+    .sort((a,b) => a.numero - b.numero)
+    .forEach(p => { if (!filaImpressao.includes(p.numero)) filaImpressao.push(p.numero); });
+  imprimirProximo();
+}
+
+function desenhar(){
+  const recentes = [...pedidos].sort((a,b) => b.numero - a.numero).slice(0, 30);
+  document.getElementById('lista').innerHTML = recentes.map(p =>
+    '<div class="pedido"><div>' +
+    '<div class="cab">Pedido nº ' + p.numero + ' — Mesa ' + p.mesa +
+      ' (' + (p.pratos||1) + ((p.pratos||1) === 1 ? ' prato' : ' pratos') + ')</div>' +
+    '<div class="det">' + p.itens.map(i => i.qtd + 'x ' + esc(i.nome)).join(', ') +
+      ' · ' + reais(totalPedido(p)) + (p.hora ? ' · ' + esc(p.hora) : '') + '</div>' +
+    '<div class="' + (p.impresso ? 'selo-impresso' : 'selo-aguardando') + '">' +
+      (p.impresso ? '✔ já impresso' : '⏳ aguardando impressão') + '</div></div>' +
+    '<button class="reimprimir" onclick="reimprimir(' + p.numero + ')">🖨️ Reimprimir</button></div>'
+  ).join('');
+}
+
+function simularPedido(){
+  const agora = new Date();
+  const hora = String(agora.getDate()).padStart(2,'0') + '/' +
+    String(agora.getMonth()+1).padStart(2,'0') + '/' + agora.getFullYear() + ' ' +
+    String(agora.getHours()).padStart(2,'0') + ':' +
+    String(agora.getMinutes()).padStart(2,'0');
+  pedidos.push({
+    numero: proximoNumero++, mesa: 1 + Math.floor(Math.random()*12),
+    pratos: 1 + Math.floor(Math.random()*5), estado:'pendente',
+    impresso:false, hora:hora, obs:'',
+    itens:[{nome:'Frango na brasa',qtd:1,preco:26},{nome:'Arroz baião',qtd:1,preco:18}]
+  });
+  desenhar();
+  if (autoLigado) enfileirarPendentes();
+}
+
+document.getElementById('status').textContent = 'Automática ligada';
+desenhar();
+</script>
+</body>
+</html>

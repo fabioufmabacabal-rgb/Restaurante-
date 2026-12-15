@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO — Cozinha: pedidos pendentes</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Arial,Helvetica,sans-serif;background:#1e1e24;color:#f5f5f5;padding:18px}
+  .faixa-demo{background:#2c3e50;color:#fff;text-align:center;padding:8px;font-size:14px;border-radius:8px;margin-bottom:16px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+  h1{font-size:30px}
+  .contador{background:#e67e22;color:#fff;padding:8px 18px;border-radius:30px;font-size:19px;font-weight:bold}
+  .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  .pedido{background:#fff;color:#222;border-radius:14px;padding:18px;border-top:10px solid #27ae60}
+  .pedido.atrasado{border-top-color:#e74c3c}
+  .pedido.novo{animation:piscar 1s ease-in-out 6}
+  @keyframes piscar{50%{background:#fff3cd}}
+  .cabeca{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px}
+  .posicao{background:#27ae60;color:#fff;font-size:24px;font-weight:bold;border-radius:50%;width:52px;height:52px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .atrasado .posicao{background:#e74c3c}
+  .sequencia{font-size:26px;font-weight:bold;color:#b3541e;line-height:1.1}
+  .mesa{font-size:24px;font-weight:bold}
+  .numero{color:#888;font-size:16px}
+  .tempo{font-size:16px;font-weight:bold;color:#27ae60}
+  .atrasado .tempo{color:#e74c3c}
+  ul{list-style:none;margin:8px 0}
+  li{font-size:19px;padding:5px 0;border-bottom:1px dashed #ddd}
+  li b{color:#b3541e}
+  .obs{background:#fff3cd;border:1px solid #f0d9a0;border-radius:8px;padding:10px;font-size:16px;margin:10px 0}
+  .alerta-arroz{background:#c0392b;color:#fff;border-radius:10px;padding:14px 10px;font-size:20px;font-weight:bold;margin:10px 0;text-align:center;animation:pulsar-alerta 1s ease-in-out infinite}
+  @keyframes pulsar-alerta{50%{background:#e67e22;transform:scale(1.02)}}
+  .pedido.com-alerta{border-top-color:#c0392b;box-shadow:0 0 0 3px #c0392b}
+  .pronto{width:100%;padding:15px;border:none;border-radius:10px;background:#27ae60;color:#fff;font-size:19px;font-weight:bold;cursor:pointer;margin-top:8px}
+  .pronto:active{background:#1e8449}
+  .vazio{text-align:center;padding:70px 20px;font-size:24px;color:#aaa}
+  h2.prontos-titulo{margin:34px 0 12px;color:#aaa;font-size:20px}
+  .pronto-item{background:#2a2a33;border-radius:10px;padding:12px 16px;margin-bottom:8px;color:#bbb;font-size:16px}
+  .aviso-som{font-size:14px;color:#aaa}
+  .totais{background:#2a2a33;border:2px solid #e67e22;border-radius:14px;padding:16px 18px;margin:14px 0 20px}
+  .totais h2{font-size:21px;margin-bottom:12px;color:#ffb26b}
+  .totais-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 22px}
+  .total-item{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:19px;padding:6px 0;border-bottom:1px dashed #444}
+  .total-item b{font-size:27px;color:#ffb26b;white-space:nowrap}
+  .total-pratos{margin-top:14px;padding-top:12px;border-top:2px solid #444;font-size:21px;font-weight:bold}
+  .total-pratos b{font-size:30px;color:#2ecc71}
+  .totais-vazio{color:#aaa;font-size:17px}
+  .simular{padding:12px 20px;border:none;border-radius:10px;background:#e67e22;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
+  .ativar-som-overlay{position:fixed;inset:0;background:rgba(20,12,6,.88);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+  .ativar-som-btn{background:#27ae60;color:#fff;border:none;border-radius:18px;padding:28px 36px;font-size:28px;font-weight:bold;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.45);animation:pulsar-som 1.2s ease-in-out infinite;max-width:92vw}
+  .ativar-som-btn:active{background:#1e8449}
+  @keyframes pulsar-som{50%{transform:scale(1.05)}}
+  .ativar-som-overlay p{color:#fff;font-size:18px;max-width:480px}
+</style>
+</head>
+<body>
+<!-- O navegador bloqueia som automático: este botão libera o bip -->
+<div class="ativar-som-overlay" id="ativar-som">
+  <button class="ativar-som-btn" onclick="document.getElementById('ativar-som').style.display='none';if(window.ativarSom)ativarSom();">🔊 Toque aqui para ativar o som</button>
+  <p>Assim o bip toca quando chegar pedido novo ou o churrasco ficar pronto.</p>
+</div>
+<div class="faixa-demo">🧪 DEMONSTRAÇÃO — é assim que a cozinha vê os pedidos. Use o botão laranja pra simular um pedido novo chegando.</div>
+<header>
+  <h1>👨‍🍳 Cozinha — Pedidos pendentes</h1>
+  <div class="contador" id="contador">0 pendentes</div>
+</header>
+<p class="aviso-som">Os pedidos ficam em sequência de chegada: o Pedido 1 é o primeiro que chegou, o próximo a sair.</p>
+<div class="totais">
+  <h2>🧮 Soma pra separar (todos os pendentes)</h2>
+  <div id="totais-conteudo"></div>
+</div>
+<p style="margin:12px 0"><button class="simular" onclick="simularPedido()">➕ Simular pedido novo</button>
+<button class="simular" onclick="simularChurrascoPronto()">🔥 Simular churrasco pronto</button></p>
+<div class="grade" id="pendentes"></div>
+<div class="vazio" id="vazio" style="display:none">Nenhum pedido pendente 🎉</div>
+<h2 class="prontos-titulo">🔔 Aguardando o garçom buscar</h2>
+<div id="aguardando"></div>
+<h2 class="prontos-titulo">Concluídos recentes (garçom já retirou)</h2>
+<div id="prontos"></div>
+
+<script>
+// Categoria do cardápio que vai pra tela do churrasco (no ESP32 real,
+// vem da constante CATEGORIA_CHURRASCO na resposta da API).
+const CATEGORIA_CHURRASCO = "Churrasco";
+
+// Pedidos de exemplo (no ESP32 real, chegam dos celulares/tablets dos garçons).
+// Estados: 'pendente' -> 'pronto-buscar' (cozinha chamou o garçom)
+// -> 'concluido' (garçom retirou). O pedido nº 5 já teve o churrasco
+// confirmado pelo churrasqueiro — repare no alerta vermelho
+// "🔥 Churrasco pronto — pode preparar o arroz!" no cartão dele.
+let pedidos = [
+  {numero:4, mesa:3, pratos:2, obs:"", estado:'pendente', churrascoFeito:false, esperaSeg:1080,
+   itens:[{nome:"Peixe frito com pirão", qtd:2, categoria:"Pratos"},
+          {nome:"Suco natural 400ml", qtd:2, categoria:"Bebidas"}]},
+  {numero:5, mesa:7, pratos:2, tipo:'levar', obs:"Picanha ao ponto", estado:'pendente', churrascoFeito:true, esperaSeg:720,
+   itens:[{nome:"Picanha na brasa", qtd:2, categoria:"Churrasco"},
+          {nome:"Arroz baião", qtd:1, categoria:"Acompanhamentos"},
+          {nome:"Porção de batata frita", qtd:1, categoria:"Porções"},
+          {nome:"Refrigerante lata", qtd:2, categoria:"Bebidas"}]},
+  {numero:6, mesa:2, pratos:4, obs:"", estado:'pendente', churrascoFeito:false, esperaSeg:420,
+   itens:[{nome:"Prato feito (arroz, feijão, bife e salada)", qtd:2, categoria:"Pratos"},
+          {nome:"Frango na brasa", qtd:2, categoria:"Churrasco"},
+          {nome:"Suco natural 400ml", qtd:2, categoria:"Bebidas"}]},
+  {numero:3, mesa:5, pratos:2, obs:"", estado:'concluido', churrascoFeito:false, esperaSeg:1500,
+   itens:[{nome:"Macarronada da casa", qtd:2, categoria:"Pratos"}]}
+];
+let proximoNumero = 7;
+// --- Som (bip) ---
+// O navegador só libera áudio depois que a pessoa toca na tela.
+// Por isso a tela abre com o botão grande "Toque aqui para ativar
+// o som": o primeiro toque cria/retoma o AudioContext, toca um
+// bip de teste e o botão some. Depois disso, os bips de pedido
+// novo/alerta tocam sozinhos.
+let audioCtx = null;
+let somAtivado = false;
+
+function ativarSom(){
+  // Fecha a tela primeiro: se o navegador bloquear o audio
+  // (acesso por http no IP da rede), a tela nunca fica travada.
+  const overlay = document.getElementById('ativar-som');
+  if (overlay) overlay.style.display = 'none';
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    somAtivado = true;
+    apitar();  // bip de teste: a pessoa ouve que o som liberou
+  }catch(e){ /* sem bip neste aparelho; o resto funciona normal */ }
+}
+
+// Se o navegador suspender o áudio (tela apagada, troca de aba),
+// qualquer toque seguinte retoma o contexto.
+document.addEventListener('click', () => {
+  // Se a tela de som foi fechada antes do script carregar, o
+  // primeiro toque em qualquer lugar ainda libera o bip.
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    somAtivado = true;
+  }catch(e){}
+});
+
+function apitar(){
+  if (!audioCtx) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  [0, 0.25, 0.5].forEach(atraso => {
+    const osc = audioCtx.createOscillator();
+    const ganho = audioCtx.createGain();
+    osc.frequency.value = 880;
+    osc.connect(ganho); ganho.connect(audioCtx.destination);
+    const t = audioCtx.currentTime + atraso;
+    ganho.gain.setValueAtTime(0.25, t);
+    ganho.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.start(t); osc.stop(t + 0.22);
+  });
+}
+
+function tempoTexto(seg){
+  if (seg < 60) return 'agora mesmo';
+  const min = Math.floor(seg / 60);
+  return 'há ' + min + (min === 1 ? ' minuto' : ' minutos');
+}
+
+function tipoBadge(p){
+  const levar = p.tipo === 'levar';
+  return '<div style="display:inline-block;margin-top:6px;padding:7px 16px;border-radius:20px;' +
+    'font-size:18px;font-weight:bold;color:#fff;background:' + (levar ? '#e67e22' : '#27ae60') + '">' +
+    (levar ? '🛍️ PARA LEVAR' : '🍽️ NO LOCAL') + '</div>';
+}
+
+// Soma as quantidades de cada item em todos os pedidos pendentes,
+// pra equipe separar/preparar tudo de uma vez. Ordenado da maior
+// quantidade pra menor; some da soma quando o pedido fica pronto.
+function desenharTotais(pendentes){
+  const soma = {};
+  let totalPratos = 0;
+  pendentes.forEach(p => {
+    totalPratos += (p.pratos || 1);
+    p.itens.forEach(i => { soma[i.nome] = (soma[i.nome] || 0) + i.qtd; });
+  });
+  const linhas = Object.keys(soma)
+    .sort((a, b) => soma[b] - soma[a])
+    .map(nome => '<div class="total-item"><span>' + nome + '</span><b>' + soma[nome] + 'x</b></div>')
+    .join('');
+  document.getElementById('totais-conteudo').innerHTML = pendentes.length
+    ? '<div class="totais-grade">' + linhas + '</div>' +
+      '<div class="total-pratos">🍽️ Total de pratos pendentes: <b>' + totalPratos + '</b></div>'
+    : '<div class="totais-vazio">Nada pra separar agora 🎉</div>';
+}
+
+function estadoDe(p){
+  return p.estado || (p.pronto ? 'concluido' : 'pendente');
+}
+
+function desenhar(){
+  // Sequência de chegada: Pedido 1 = primeiro que chegou
+  const pendentes = pedidos.filter(p => estadoDe(p) === 'pendente')
+                           .sort((a, b) => a.numero - b.numero);
+  const aguardando = pedidos.filter(p => estadoDe(p) === 'pronto-buscar')
+                            .sort((a, b) => a.numero - b.numero);
+  const prontos = pedidos.filter(p => estadoDe(p) === 'concluido')
+                         .slice(-8).reverse();
+  document.getElementById('contador').textContent =
+    pendentes.length + (pendentes.length === 1 ? ' pendente' : ' pendentes');
+  document.getElementById('vazio').style.display = pendentes.length ? 'none' : 'block';
+  desenharTotais(pendentes);
+
+  document.getElementById('pendentes').innerHTML = pendentes.map((p, idx) => {
+    const atrasado = p.esperaSeg > 900;
+    const novo = p.esperaSeg < 20;
+    const itens = p.itens.map(i => '<li><b>' + i.qtd + 'x</b> ' + i.nome + '</li>').join('');
+    const obs = p.obs ? '<div class="obs">📝 ' + p.obs + '</div>' : '';
+    // Alerta bem visível quando o churrasqueiro confirma as carnes:
+    // é a hora de a cozinha preparar o arroz e montar o prato.
+    const temChurrasco = p.itens.some(i => i.categoria === CATEGORIA_CHURRASCO);
+    const alerta = (temChurrasco && p.churrascoFeito)
+      ? '<div class="alerta-arroz">🔥 Churrasco pronto — pode preparar o arroz!</div>' : '';
+    return '<div class="pedido' + (atrasado ? ' atrasado' : '') + (novo ? ' novo' : '') +
+      (alerta ? ' com-alerta' : '') + '">' +
+      '<div class="cabeca"><span class="posicao">' + (idx + 1) + 'º</span>' +
+      '<div><div class="sequencia">Pedido ' + (idx + 1) + '</div>' +
+      '<div class="mesa">Mesa ' + p.mesa + ' — ' +
+      (p.pratos || 1) + ((p.pratos || 1) === 1 ? ' prato' : ' pratos') + '</div>' +
+      tipoBadge(p) + '</div>' +
+      '<span class="numero">nº ' + p.numero + '</span></div>' +
+      '<div class="tempo">⏱️ ' + tempoTexto(p.esperaSeg) + '</div>' +
+      '<ul>' + itens + '</ul>' + obs + alerta +
+      '<button class="pronto" onclick="marcarProntoBuscar(' + p.numero + ')">✅ Pronto — pode vir buscar</button></div>';
+  }).join('');
+
+  document.getElementById('aguardando').innerHTML = aguardando.length
+    ? aguardando.map(p =>
+        '<div class="pronto-item">🔔 Pedido nº ' + p.numero + ' — Mesa ' + p.mesa +
+        ' (' + (p.pratos || 1) + ((p.pratos || 1) === 1 ? ' prato' : ' pratos') +
+        '): aguardando o garçom retirar ' +
+        '<button class="simular" style="padding:6px 12px;font-size:14px" onclick="simularRetirada(' + p.numero + ')">Simular garçom retirando</button></div>'
+      ).join('')
+    : '<div class="pronto-item">Nenhum pedido aguardando retirada.</div>';
+
+  document.getElementById('prontos').innerHTML = prontos.map(p =>
+    '<div class="pronto-item">✔ Pedido nº ' + p.numero + ' — Mesa ' + p.mesa +
+    ' (' + (p.pratos || 1) + ((p.pratos || 1) === 1 ? ' prato' : ' pratos') + '): ' +
+    p.itens.map(i => i.qtd + 'x ' + i.nome).join(', ') + '</div>'
+  ).join('');
+}
+
+// Cozinha terminou e chama o garçom: sai da fila daqui e vai pra
+// lista "🔔 Prontos pra buscar" na tela dele (no sistema real,
+// POST /api/pedido/pronto-buscar).
+function marcarProntoBuscar(numero){
+  const p = pedidos.find(p => p.numero === numero);
+  if (p && estadoDe(p) === 'pendente') p.estado = 'pronto-buscar';
+  desenhar();
+}
+
+// Na demo, simula o garçom tocando em "Retirei" na tela dele
+// (no sistema real, POST /api/pedido/retirado -> concluído).
+function simularRetirada(numero){
+  const p = pedidos.find(p => p.numero === numero);
+  if (p && estadoDe(p) === 'pronto-buscar') p.estado = 'concluido';
+  desenhar();
+}
+
+// Simula o churrasqueiro tocando em "✔ Feito" na tela dele: o cartão
+// ganha o alerta do arroz, apitando e piscando igual no sistema real.
+function simularChurrascoPronto(){
+  const p = pedidos
+    .filter(p => estadoDe(p) === 'pendente' && !p.churrascoFeito &&
+                 p.itens.some(i => i.categoria === CATEGORIA_CHURRASCO))
+    .sort((a, b) => a.numero - b.numero)[0];
+  if (!p){ alert('Nenhum pedido com churrasco aguardando na demo. Simule um pedido novo.'); return; }
+  p.churrascoFeito = true;
+  apitar();
+  desenhar();
+}
+
+const exemplos = [
+  {mesa:9, pratos:2, obs:"", itens:[{nome:"Frango grelhado com legumes", qtd:2, categoria:"Pratos"},
+                                     {nome:"Água mineral 500ml", qtd:2, categoria:"Bebidas"}]},
+  {mesa:4, pratos:3, obs:"Picanha malpassada", itens:[{nome:"Picanha na brasa", qtd:3, categoria:"Churrasco"},
+                                                        {nome:"Suco natural 400ml", qtd:3, categoria:"Bebidas"}]},
+  {mesa:11, pratos:2, obs:"", itens:[{nome:"Mousse de maracujá", qtd:2, categoria:"Sobremesas"},
+                                      {nome:"Refrigerante lata", qtd:2, categoria:"Bebidas"}]}
+];
+let indiceExemplo = 0;
+
+function simularPedido(){
+  const ex = exemplos[indiceExemplo++ % exemplos.length];
+  pedidos.push({numero: proximoNumero++, mesa: ex.mesa, pratos: ex.pratos, obs: ex.obs,
+                estado: 'pendente', churrascoFeito: false, esperaSeg: 0, itens: ex.itens});
+  apitar();
+  desenhar();
+}
+
+// O tempo de espera avança sozinho, igual no sistema real
+setInterval(() => { pedidos.forEach(p => { if (estadoDe(p) === 'pendente') p.esperaSeg += 5; }); desenhar(); }, 5000);
+
+desenhar();
+</script>
+</body>
+</html>

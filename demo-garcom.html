@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO — Garçom: novo pedido</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Arial,Helvetica,sans-serif;background:#fff8f0;color:#3a2a1a;padding-bottom:110px}
+  .faixa-demo{background:#2c3e50;color:#fff;text-align:center;padding:8px;font-size:14px}
+  header{background:#8b2500;color:#fff;padding:18px 16px;text-align:center}
+  header h1{font-size:26px}
+  header p{opacity:.9;font-size:14px;margin-top:4px}
+  h2.titulo-mesas{margin:22px 14px 12px;color:#8b2500;font-size:22px;text-align:center}
+  .grade-mesas{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px;margin:0 14px}
+  .mesa-btn{padding:22px 6px;border:2px solid #e0c9a6;border-radius:14px;background:#fff;font-size:19px;font-weight:bold;color:#8b2500;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .mesa-btn:active{background:#e67e22;color:#fff}
+  .barra-mesa{display:flex;align-items:center;gap:12px;margin:14px}
+  .voltar{padding:12px 18px;border:2px solid #e0c9a6;border-radius:10px;background:#fff;font-size:16px;font-weight:bold;color:#8b2500;cursor:pointer}
+  .mesa-atual{font-size:26px;font-weight:bold;color:#8b2500}
+  .pratos-box{background:#fff;margin:14px;padding:14px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .pratos-box label{font-weight:bold}
+  .pratos-ajuda{font-size:13px;color:#8a7a63;margin-top:2px}
+  .tipo-box{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px}
+  .tipo-btn{padding:20px 8px;border:3px solid #e0c9a6;border-radius:14px;background:#fff;font-size:19px;font-weight:bold;color:#8b2500;cursor:pointer}
+  .tipo-btn.ativo{background:#27ae60;border-color:#27ae60;color:#fff}
+  .tipo-btn.ativo.levar{background:#e67e22;border-color:#e67e22}
+  h2.categoria{margin:22px 14px 8px;color:#8b2500;font-size:20px;border-bottom:2px solid #f0d9b5;padding-bottom:4px}
+  .item{background:#fff;margin:8px 14px;padding:14px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .item .nome{font-size:16px}
+  .item .preco{color:#b3541e;font-weight:bold;margin-top:4px}
+  .qtd{display:flex;align-items:center;gap:8px}
+  .qtd button{width:38px;height:38px;border:none;border-radius:50%;background:#e67e22;color:#fff;font-size:22px;cursor:pointer}
+  .qtd button:active{background:#c65d00}
+  .qtd span{min-width:24px;text-align:center;font-size:18px;font-weight:bold}
+  .obs{margin:18px 14px}
+  .obs label{font-weight:bold;display:block;margin-bottom:6px}
+  .obs textarea{width:100%;padding:12px;border:2px solid #e0c9a6;border-radius:10px;font-size:16px;min-height:64px}
+  .rodape{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:14px;box-shadow:0 -3px 12px rgba(0,0,0,.12);display:none}
+  .rodape .total{display:flex;justify-content:space-between;font-size:18px;font-weight:bold;margin-bottom:10px}
+  .enviar{width:100%;padding:16px;border:none;border-radius:12px;background:#27ae60;color:#fff;font-size:19px;font-weight:bold;cursor:pointer}
+  .enviar:disabled{background:#bdbdbd}
+  .confirmacao{display:none;text-align:center;padding:50px 24px}
+  .confirmacao .ok{font-size:70px}
+  .confirmacao h2{color:#27ae60;margin:14px 0 8px;font-size:28px}
+  .confirmacao .numero{font-size:22px;font-weight:bold;margin:10px 0}
+  .novo{margin-top:26px;padding:16px 34px;border:none;border-radius:12px;background:#e67e22;color:#fff;font-size:18px;font-weight:bold;cursor:pointer}
+  .prontos-buscar{display:none;margin:14px;background:#e8f8f0;border:3px solid #27ae60;border-radius:14px;padding:14px;box-shadow:0 3px 12px rgba(39,174,96,.25)}
+  .prontos-buscar h2{color:#1e8449;font-size:22px;margin-bottom:10px}
+  .pronto-buscar-item{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:8px}
+  .pronto-buscar-item.novo{animation:piscar-buscar 1s ease-in-out 6}
+  @keyframes piscar-buscar{50%{background:#fff3cd}}
+  .pronto-buscar-mesa{font-size:21px;font-weight:bold;color:#1e8449}
+  .pronto-buscar-itens{font-size:14px;color:#666;margin-top:2px}
+  .retirei{padding:14px 20px;border:none;border-radius:10px;background:#27ae60;color:#fff;font-size:17px;font-weight:bold;cursor:pointer;flex-shrink:0}
+  .retirei:active{background:#1e8449}
+  .simular-pronto{margin:0 14px;padding:12px 20px;border:none;border-radius:10px;background:#e67e22;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
+  .ativar-som-overlay{position:fixed;inset:0;background:rgba(20,12,6,.88);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+  .ativar-som-btn{background:#27ae60;color:#fff;border:none;border-radius:18px;padding:28px 36px;font-size:28px;font-weight:bold;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.45);animation:pulsar-som 1.2s ease-in-out infinite;max-width:92vw}
+  .ativar-som-btn:active{background:#1e8449}
+  @keyframes pulsar-som{50%{transform:scale(1.05)}}
+  .ativar-som-overlay p{color:#fff;font-size:18px;max-width:480px}
+</style>
+</head>
+<body>
+<!-- O navegador bloqueia som automatico: este botao libera o bip -->
+<div class="ativar-som-overlay" id="ativar-som">
+  <button class="ativar-som-btn" onclick="document.getElementById('ativar-som').style.display='none';if(window.ativarSom)ativarSom();">🔊 Toque aqui para ativar o som</button>
+  <p>Assim o bip toca quando a cozinha chamar pra buscar o prato.</p>
+</div>
+<div class="faixa-demo">🧪 DEMONSTRAÇÃO — é assim que o garçom faz o pedido no celular/tablet e recebe o chamado da cozinha. Nenhum pedido real é enviado.</div>
+<header>
+  <h1>🧑‍🍳 Pedidos — Garçom</h1>
+  <p id="subtitulo">Escolha a mesa para começar o pedido</p>
+</header>
+
+<!-- Pedidos que a cozinha já chamou: garçom busca e toca em Retirei -->
+<div class="prontos-buscar" id="prontos-buscar">
+  <h2>🔔 Prontos pra buscar (<span id="prontos-buscar-qtd">0</span>)</h2>
+  <div id="prontos-buscar-lista"></div>
+</div>
+<p style="margin:12px 0"><button class="simular-pronto" onclick="simularProntoBuscar()">➕ Simular cozinha chamando (demo)</button></p>
+
+<!-- Passo 1: escolher a mesa -->
+<div id="tela-mesas">
+  <h2 class="titulo-mesas">Qual é a mesa?</h2>
+  <div class="grade-mesas" id="grade-mesas"></div>
+</div>
+
+<!-- Passo 2: montar o pedido da mesa escolhida -->
+<div id="tela-pedido" style="display:none">
+  <div class="barra-mesa">
+    <button class="voltar" onclick="voltarParaMesas()">← Mesas</button>
+    <span class="mesa-atual" id="mesa-atual"></span>
+  </div>
+  <div class="pratos-box">
+    <div><label>Quantidade de pratos</label>
+    <div class="pratos-ajuda">Quantas pessoas vão comer na mesa</div></div>
+    <div class="qtd"><button onclick="mudarPratos(-1)">−</button>
+    <span id="pratos">1</span>
+    <button onclick="mudarPratos(1)">+</button></div>
+  </div>
+  <div class="tipo-box">
+    <button class="tipo-btn ativo" id="tipo-local" onclick="escolherTipo('local')">🍽️ Consumir no local</button>
+    <button class="tipo-btn levar" id="tipo-levar" onclick="escolherTipo('levar')">🛍️ Para levar</button>
+  </div>
+  <div id="cardapio"><p style="text-align:center;padding:30px">Carregando cardápio...</p></div>
+  <div class="obs">
+    <label for="obs">Observação (opcional)</label>
+    <textarea id="obs" placeholder="Ex.: sem cebola, ponto da carne malpassado..."></textarea>
+  </div>
+</div>
+<div class="rodape" id="rodape">
+  <div class="total"><span>Total</span><span id="total">R$ 0,00</span></div>
+  <button class="enviar" id="btn-enviar" disabled onclick="enviarPedido()">Enviar pedido</button>
+</div>
+
+<!-- Passo 3: confirmação -->
+<div class="confirmacao" id="tela-confirmacao">
+  <div class="ok">✅</div>
+  <h2>Pedido enviado!</h2>
+  <p class="numero" id="conf-numero"></p>
+  <p id="conf-mesa"></p>
+  <p style="margin-top:10px">A cozinha já recebeu.</p>
+  <button class="novo" onclick="novoPedido()">➕ Novo pedido</button>
+</div>
+
+<script>
+const TOTAL_MESAS = 20;  // no ESP32 real, embutido igual ao NUM_MESAS do sketch
+let itens = [];
+let carrinho = {}; // indice -> quantidade
+let pratos = 1;    // quantidade de pratos/pessoas na mesa
+let tipo = 'local'; // 'local' = consumir no local | 'levar' = para levar
+let mesaSelecionada = 0;
+
+// --- Prontos pra buscar: a cozinha chama, o garçom retira ---
+// (no ESP32 real, esta lista vem de GET /api/pedidos a cada 3s,
+// filtrando estado === 'pronto-buscar')
+let pedidosProntosBuscar = [
+  {numero:5, mesa:7, pratos:2, estado:'pronto-buscar',
+   itens:[{nome:"Picanha na brasa", qtd:2}, {nome:"Porção de batata frita", qtd:1}]}
+];
+let prontosVistos = new Set(pedidosProntosBuscar.map(p => p.numero));
+// --- Som (bip) ---
+// O navegador so libera audio depois que a pessoa toca na tela.
+// Por isso a tela abre com o botao grande "Toque aqui para ativar
+// o som": o primeiro toque cria/retoma o AudioContext, toca um
+// bip de teste e o botao some. Depois disso, os bips de pedido
+// novo/alerta tocam sozinhos.
+let audioCtx = null;
+let somAtivado = false;
+
+function ativarSom(){
+  // Fecha a tela primeiro: se o navegador bloquear o audio
+  // (acesso por http no IP da rede), a tela nunca fica travada.
+  const overlay = document.getElementById('ativar-som');
+  if (overlay) overlay.style.display = 'none';
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    somAtivado = true;
+    apitar();  // bip de teste: a pessoa ouve que o som liberou
+  }catch(e){ /* sem bip neste aparelho; o resto funciona normal */ }
+}
+
+// Se o navegador suspender o audio (tela apagada, troca de aba),
+// qualquer toque seguinte retoma o contexto.
+document.addEventListener('click', () => {
+  // Se a tela de som foi fechada antes do script carregar, o
+  // primeiro toque em qualquer lugar ainda libera o bip.
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    somAtivado = true;
+  }catch(e){}
+});
+
+function apitar(){
+  if (!audioCtx) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  [0, 0.25, 0.5].forEach(atraso => {
+    const osc = audioCtx.createOscillator();
+    const ganho = audioCtx.createGain();
+    osc.frequency.value = 1046;   // apito mais agudo que o da cozinha
+    osc.connect(ganho); ganho.connect(audioCtx.destination);
+    const t = audioCtx.currentTime + atraso;
+    ganho.gain.setValueAtTime(0.25, t);
+    ganho.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    osc.start(t); osc.stop(t + 0.22);
+  });
+}
+
+function desenharProntosBuscar(novos){
+  novos = novos || [];
+  const secao = document.getElementById('prontos-buscar');
+  secao.style.display = pedidosProntosBuscar.length ? 'block' : 'none';
+  document.getElementById('prontos-buscar-qtd').textContent = pedidosProntosBuscar.length;
+  document.getElementById('prontos-buscar-lista').innerHTML = pedidosProntosBuscar.map(p =>
+    '<div class="pronto-buscar-item' + (novos.includes(p.numero) ? ' novo' : '') + '">' +
+    '<div><div class="pronto-buscar-mesa">Mesa ' + p.mesa + ' — ' +
+    (p.pratos || 1) + ((p.pratos || 1) === 1 ? ' prato' : ' pratos') + '</div>' +
+    '<div class="pronto-buscar-itens">Pedido nº ' + p.numero + ': ' +
+    p.itens.map(i => i.qtd + 'x ' + i.nome).join(', ') + '</div></div>' +
+    '<button class="retirei" onclick="marcarRetirado(' + p.numero + ')">Retirei</button></div>'
+  ).join('');
+}
+
+// Garçom buscou o prato: some da lista (no sistema real,
+// POST /api/pedido/retirado marca o pedido como concluído)
+function marcarRetirado(numero){
+  pedidosProntosBuscar = pedidosProntosBuscar.filter(p => p.numero !== numero);
+  prontosVistos.delete(numero);
+  desenharProntosBuscar();
+}
+
+const exemplosProntos = [
+  {mesa:3, pratos:2, itens:[{nome:"Peixe frito com pirão", qtd:2}]},
+  {mesa:2, pratos:4, itens:[{nome:"Frango na brasa", qtd:2},
+                             {nome:"Prato feito (arroz, feijão, bife e salada)", qtd:2}]},
+  {mesa:9, pratos:2, itens:[{nome:"Frango grelhado com legumes", qtd:2}]}
+];
+let indiceExemploPronto = 0;
+let proximoNumeroPronto = 6;
+
+function simularProntoBuscar(){
+  const ex = exemplosProntos[indiceExemploPronto++ % exemplosProntos.length];
+  const p = {numero: proximoNumeroPronto++, mesa: ex.mesa, pratos: ex.pratos,
+             estado: 'pronto-buscar', itens: ex.itens};
+  pedidosProntosBuscar.push(p);
+  prontosVistos.add(p.numero);
+  apitar();
+  desenharProntosBuscar([p.numero]);
+  window.scrollTo(0,0);
+}
+
+function reais(v){ return 'R$ ' + v.toFixed(2).replace('.', ','); }
+
+function desenharMesas(){
+  let html = '';
+  for (let m = 1; m <= TOTAL_MESAS; m++)
+    html += '<button class="mesa-btn" onclick="escolherMesa(' + m + ')">Mesa ' + m + '</button>';
+  document.getElementById('grade-mesas').innerHTML = html;
+}
+
+function mostrarTela(id){
+  ['tela-mesas','tela-pedido','tela-confirmacao'].forEach(t =>
+    document.getElementById(t).style.display = (t === id) ? 'block' : 'none');
+  document.getElementById('rodape').style.display =
+    (id === 'tela-pedido') ? 'block' : 'none';
+  window.scrollTo(0,0);
+}
+
+function escolherMesa(mesa){
+  mesaSelecionada = mesa;
+  document.getElementById('mesa-atual').textContent = 'Mesa ' + mesa;
+  document.getElementById('subtitulo').textContent = 'Monte o pedido da Mesa ' + mesa;
+  mostrarTela('tela-pedido');
+}
+
+function voltarParaMesas(){
+  limparPedido();
+  document.getElementById('subtitulo').textContent = 'Escolha a mesa para começar o pedido';
+  mostrarTela('tela-mesas');
+}
+
+function novoPedido(){ voltarParaMesas(); }
+
+function limparPedido(){
+  carrinho = {};
+  pratos = 1;
+  escolherTipo('local');   // padrão: consumir no local
+  mesaSelecionada = 0;
+  document.getElementById('pratos').textContent = '1';
+  document.getElementById('obs').value = '';
+  desenharCardapio();
+}
+
+function escolherTipo(novoTipo){
+  tipo = novoTipo;
+  document.getElementById('tipo-local').classList.toggle('ativo', tipo === 'local');
+  document.getElementById('tipo-levar').classList.toggle('ativo', tipo === 'levar');
+}
+
+function mudarPratos(delta){
+  pratos = Math.min(50, Math.max(1, pratos + delta));
+  document.getElementById('pratos').textContent = pratos;
+}
+
+// Cardápio de exemplo (no ESP32 real, vem da página /admin)
+const CARDAPIO_EXEMPLO = [
+  {nome:"Prato feito (arroz, feijão, bife e salada)", preco:22.00, categoria:"Pratos"},
+  {nome:"Frango grelhado com legumes", preco:24.50, categoria:"Pratos"},
+  {nome:"Peixe frito com pirão", preco:28.00, categoria:"Pratos"},
+  {nome:"Macarronada da casa", preco:20.00, categoria:"Pratos"},
+  {nome:"Picanha na brasa", preco:45.00, categoria:"Churrasco"},
+  {nome:"Alcatra na brasa", preco:38.00, categoria:"Churrasco"},
+  {nome:"Fraldinha na brasa", preco:38.00, categoria:"Churrasco"},
+  {nome:"Linguiça toscana na brasa", preco:22.00, categoria:"Churrasco"},
+  {nome:"Frango na brasa", preco:26.00, categoria:"Churrasco"},
+  {nome:"Coração de frango na brasa", preco:20.00, categoria:"Churrasco"},
+  {nome:"Arroz baião", preco:18.00, categoria:"Acompanhamentos"},
+  {nome:"Porção de batata frita", preco:15.00, categoria:"Porções"},
+  {nome:"Porção de calabresa acebolada", preco:18.00, categoria:"Porções"},
+  {nome:"Suco natural 400ml", preco:8.00, categoria:"Bebidas"},
+  {nome:"Refrigerante lata", preco:6.00, categoria:"Bebidas"},
+  {nome:"Água mineral 500ml", preco:4.00, categoria:"Bebidas"},
+  {nome:"Pudim de leite", preco:9.00, categoria:"Sobremesas"},
+  {nome:"Mousse de maracujá", preco:8.50, categoria:"Sobremesas"}
+];
+let proximoNumeroExemplo = 7;
+
+function carregarCardapio(){
+  itens = CARDAPIO_EXEMPLO;
+  desenharCardapio();
+}
+
+function desenharCardapio(){
+  const categorias = [...new Set(itens.map(i => i.categoria))];
+  let html = '';
+  for (const cat of categorias){
+    html += '<h2 class="categoria">' + cat + '</h2>';
+    itens.forEach((item, idx) => {
+      if (item.categoria !== cat) return;
+      const q = carrinho[idx] || 0;
+      html += '<div class="item"><div><div class="nome">' + item.nome + '</div>' +
+        '<div class="preco">' + reais(item.preco) + '</div></div>' +
+        '<div class="qtd"><button onclick="mudar(' + idx + ',-1)">−</button>' +
+        '<span id="qtd-' + idx + '">' + q + '</span>' +
+        '<button onclick="mudar(' + idx + ',1)">+</button></div></div>';
+    });
+  }
+  document.getElementById('cardapio').innerHTML = html;
+  atualizarTotal();
+}
+
+function mudar(idx, delta){
+  carrinho[idx] = Math.max(0, (carrinho[idx] || 0) + delta);
+  document.getElementById('qtd-' + idx).textContent = carrinho[idx];
+  atualizarTotal();
+}
+
+function atualizarTotal(){
+  let total = 0, qtdItens = 0;
+  for (const idx in carrinho){
+    total += itens[idx].preco * carrinho[idx];
+    qtdItens += carrinho[idx];
+  }
+  document.getElementById('total').textContent = reais(total);
+  const btn = document.getElementById('btn-enviar');
+  btn.disabled = qtdItens === 0;
+  btn.textContent = mesaSelecionada
+    ? 'Enviar pedido da Mesa ' + mesaSelecionada : 'Enviar pedido';
+}
+
+function enviarPedido(){
+  if (!mesaSelecionada){ alert('Escolha a mesa primeiro.'); return; }
+  const btn = document.getElementById('btn-enviar');
+  btn.disabled = true; btn.textContent = 'Enviando...';
+  setTimeout(() => {  // simula o envio pro ESP32
+    document.getElementById('conf-numero').textContent =
+      'Pedido nº ' + (proximoNumeroExemplo++) + ' (exemplo)';
+    document.getElementById('conf-mesa').textContent =
+      'Mesa ' + mesaSelecionada + ' — ' + pratos + (pratos === 1 ? ' prato' : ' pratos') +
+      (tipo === 'levar' ? ' · 🛍️ PARA LEVAR' : ' · 🍽️ NO LOCAL');
+    mostrarTela('tela-confirmacao');
+  }, 700);
+}
+
+desenharMesas();
+carregarCardapio();
+desenharProntosBuscar();
+</script>
+</body>
+</html>

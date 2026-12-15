@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin + Relatório do dia (demonstração)</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Arial,Helvetica,sans-serif;background:#f6f1ea;color:#3a2a1a;padding:18px;max-width:900px;margin:0 auto}
+  h1{color:#8b2500;margin-bottom:6px}
+  h2{color:#8b2500;margin:26px 0 10px}
+  p.ajuda{color:#776;margin-bottom:16px;line-height:1.4}
+  .demo{background:#fff3cd;border:2px solid #e6c34a;border-radius:12px;padding:13px 16px;margin-bottom:16px;font-weight:bold}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  th{background:#8b2500;color:#fff;padding:10px;text-align:left;font-size:14px}
+  td{padding:8px;border-bottom:1px solid #eee}
+  td.num,th.num{text-align:right}
+  input[type=text],input[type=number]{width:100%;padding:9px;border:1px solid #ddd;border-radius:7px;font-size:15px}
+  input[type=checkbox]{width:22px;height:22px}
+  .remover{background:#e74c3c;color:#fff;border:none;border-radius:7px;padding:9px 12px;cursor:pointer}
+  .acoes{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+  .acoes button{padding:14px 22px;border:none;border-radius:10px;color:#fff;font-size:16px;font-weight:bold;cursor:pointer}
+  .adicionar{background:#e67e22}
+  .salvar{background:#27ae60}
+  .btn-imprimir{background:#3f4a63}
+  .btn-fechar{background:#c0392b}
+  #msg{margin-top:14px;font-weight:bold;color:#1e8449}
+  .cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:8px}
+  .cartao{background:#fff;border-radius:14px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.08);text-align:center}
+  .cartao .rotulo{font-size:14px;color:#776;font-weight:bold;text-transform:uppercase}
+  .cartao .valor{font-size:32px;font-weight:bold;color:#1e8449;margin-top:6px}
+  .cartao .valor.marrom{color:#8b2500}
+  @media print{
+    body{background:#fff;padding:0;max-width:none}
+    .nao-imprimir{display:none !important}
+    .cartao,table{box-shadow:none;border:1px solid #ccc}
+  }
+</style>
+</head>
+<body>
+<div class="nao-imprimir">
+<h1>⚙️ Administração do cardápio</h1>
+<div class="demo">🧪 DEMONSTRAÇÃO — dados de exemplo. No sistema real, o cardápio fica salvo no ESP32 e o relatório soma os pedidos concluídos do dia, pelos preços do momento de cada pedido.</div>
+<p class="ajuda">Edite os itens e clique em <b>Salvar cardápio</b>. Desmarque "Disponível" para esconder um item sem apagar.</p>
+<table>
+  <thead><tr><th>Nome do item</th><th style="width:110px">Preço (R$)</th><th style="width:150px">Categoria</th><th style="width:90px">Disponível</th><th style="width:60px"></th></tr></thead>
+  <tbody id="linhas"></tbody>
+</table>
+<div class="acoes">
+  <button class="adicionar" onclick="adicionar()">+ Adicionar item</button>
+  <button class="salvar" onclick="salvar()">💾 Salvar cardápio</button>
+</div>
+</div>
+
+<h2>📊 Relatório do dia</h2>
+<p class="ajuda" id="subtitulo"></p>
+<div id="conteudo"></div>
+<div class="acoes nao-imprimir">
+  <button class="btn-imprimir" onclick="window.print()">🖨️ Imprimir relatório</button>
+  <button class="salvar" onclick="salvarCsv()">💾 Salvar relatório (CSV)</button>
+  <button class="btn-fechar" onclick="fecharDia()">🌙 Fechar o dia</button>
+</div>
+<p id="msg" class="nao-imprimir"></p>
+
+<script>
+// ---- Cardápio de exemplo ----
+let itens = [
+  {nome:'Prato feito (arroz, feijão, bife e salada)', preco:22.00, categoria:'Pratos', disponivel:true},
+  {nome:'Picanha na brasa', preco:45.00, categoria:'Churrasco', disponivel:true},
+  {nome:'Alcatra na brasa', preco:38.00, categoria:'Churrasco', disponivel:true},
+  {nome:'Linguiça toscana na brasa', preco:22.00, categoria:'Churrasco', disponivel:true},
+  {nome:'Arroz baião', preco:18.00, categoria:'Acompanhamentos', disponivel:true},
+  {nome:'Suco natural 400ml', preco:8.00, categoria:'Bebidas', disponivel:true},
+  {nome:'Refrigerante lata', preco:6.00, categoria:'Bebidas', disponivel:true},
+  {nome:'Pudim de leite', preco:9.00, categoria:'Sobremesas', disponivel:false}
+];
+
+// ---- Pedidos concluídos de exemplo (no ESP32 vêm de /api/relatorio) ----
+let concluidos = [
+  {numero:1, mesa:3, pratos:4, hora:'13/12/2026 12:05', itens:[
+    {nome:'Alcatra na brasa',qtd:2,preco:38},{nome:'Arroz baião',qtd:2,preco:18},
+    {nome:'Suco natural 400ml',qtd:4,preco:8}]},
+  {numero:2, mesa:5, pratos:2, hora:'13/12/2026 12:20', itens:[
+    {nome:'Prato feito (arroz, feijão, bife e salada)',qtd:2,preco:22},
+    {nome:'Refrigerante lata',qtd:2,preco:6}]},
+  {numero:3, mesa:3, pratos:2, hora:'13/12/2026 13:02', itens:[
+    {nome:'Picanha na brasa',qtd:1,preco:45},{nome:'Arroz baião',qtd:1,preco:18},
+    {nome:'Suco natural 400ml',qtd:2,preco:8}]},
+  {numero:4, mesa:9, pratos:3, hora:'13/12/2026 19:15', itens:[
+    {nome:'Linguiça toscana na brasa',qtd:3,preco:22},
+    {nome:'Refrigerante lata',qtd:3,preco:6}]}
+];
+const pendentesExemplo = 2;
+let rel = null;
+
+function reais(v){ return 'R$ ' + (v||0).toFixed(2).replace('.', ','); }
+function esc(t){ const d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; }
+
+// ---- Cardápio ----
+function desenharCardapio(){
+  document.getElementById('linhas').innerHTML = itens.map((item, i) =>
+    '<tr>' +
+    '<td><input type="text" value="' + esc(item.nome).replace(/"/g,'&quot;') + '" onchange="itens[' + i + '].nome=this.value"></td>' +
+    '<td><input type="number" step="0.50" min="0" value="' + item.preco + '" onchange="itens[' + i + '].preco=parseFloat(this.value)||0"></td>' +
+    '<td><input type="text" value="' + esc(item.categoria).replace(/"/g,'&quot;') + '" onchange="itens[' + i + '].categoria=this.value"></td>' +
+    '<td style="text-align:center"><input type="checkbox" ' + (item.disponivel ? 'checked' : '') + ' onchange="itens[' + i + '].disponivel=this.checked"></td>' +
+    '<td><button class="remover" onclick="remover(' + i + ')">✖</button></td>' +
+    '</tr>'
+  ).join('');
+}
+function adicionar(){
+  itens.push({nome:'Novo item', preco:10.00, categoria:'Pratos', disponivel:true});
+  desenharCardapio();
+}
+function remover(i){
+  if (confirm('Remover "' + itens[i].nome + '" do cardápio?')){
+    itens.splice(i, 1); desenharCardapio();
+  }
+}
+function salvar(){
+  const msg = document.getElementById('msg');
+  msg.textContent = '✅ Cardápio salvo! (na demonstração, só nesta página)';
+  setTimeout(() => msg.textContent = '', 4000);
+}
+
+// ---- Relatório (mesma conta que o ESP32 faz em /api/relatorio) ----
+function calcularRelatorio(){
+  const hoje = new Date();
+  const dataHoje = String(hoje.getDate()).padStart(2,'0') + '/' +
+    String(hoje.getMonth()+1).padStart(2,'0') + '/' + hoje.getFullYear();
+  let totalVendido = 0;
+  const aggItens = {}, aggMesas = {};
+  const pedidos = concluidos.map(p => {
+    const total = p.itens.reduce((s,i) => s + i.qtd * i.preco, 0);
+    totalVendido += total;
+    if (!aggMesas[p.mesa]) aggMesas[p.mesa] = {mesa:p.mesa, pedidos:0, total:0};
+    aggMesas[p.mesa].pedidos++; aggMesas[p.mesa].total += total;
+    p.itens.forEach(i => {
+      if (!aggItens[i.nome]) aggItens[i.nome] = {nome:i.nome, qtd:0, total:0};
+      aggItens[i.nome].qtd += i.qtd;
+      aggItens[i.nome].total += i.qtd * i.preco;
+    });
+    return {numero:p.numero, mesa:p.mesa, pratos:p.pratos, hora:p.hora, total:total};
+  });
+  return {
+    dataHoje: dataHoje, totalVendido: totalVendido,
+    qtdPedidos: concluidos.length,
+    ticketMedio: concluidos.length ? totalVendido / concluidos.length : 0,
+    pendentes: pendentesExemplo,
+    itens: Object.values(aggItens).sort((a,b) => b.qtd - a.qtd),
+    mesas: Object.values(aggMesas).sort((a,b) => a.mesa - b.mesa),
+    pedidos: pedidos
+  };
+}
+
+function desenharRelatorio(){
+  rel = calcularRelatorio();
+  document.getElementById('subtitulo').textContent =
+    'Fechamento de ' + rel.dataHoje + ' — pedidos concluídos (garçom já retirou), pelos preços do momento do pedido.';
+  let html = '<div class="cartoes">' +
+    '<div class="cartao"><div class="rotulo">Total vendido</div><div class="valor">' + reais(rel.totalVendido) + '</div></div>' +
+    '<div class="cartao"><div class="rotulo">Pedidos</div><div class="valor marrom">' + rel.qtdPedidos + '</div></div>' +
+    '<div class="cartao"><div class="rotulo">Ticket médio</div><div class="valor marrom">' + reais(rel.ticketMedio) + '</div></div>' +
+    '<div class="cartao"><div class="rotulo">Ainda na ativa</div><div class="valor marrom">' + rel.pendentes + '</div></div>' +
+    '</div>';
+  html += '<h2>🏆 O que mais vendeu</h2>';
+  html += rel.itens.length
+    ? '<table><thead><tr><th>Item</th><th class="num">Quantidade</th><th class="num">Total</th></tr></thead><tbody>' +
+      rel.itens.map(i => '<tr><td>' + esc(i.nome) + '</td><td class="num">' + i.qtd +
+        '</td><td class="num">' + reais(i.total) + '</td></tr>').join('') + '</tbody></table>'
+    : '<p>Nenhuma venda concluída ainda.</p>';
+  html += '<h2>🪑 Total por mesa</h2>';
+  html += rel.mesas.length
+    ? '<table><thead><tr><th>Mesa</th><th class="num">Pedidos</th><th class="num">Total</th></tr></thead><tbody>' +
+      rel.mesas.map(m => '<tr><td>Mesa ' + m.mesa + '</td><td class="num">' + m.pedidos +
+        '</td><td class="num">' + reais(m.total) + '</td></tr>').join('') + '</tbody></table>'
+    : '<p>Nenhuma venda concluída ainda.</p>';
+  html += '<h2>🧾 Pedidos concluídos</h2>';
+  html += rel.pedidos.length
+    ? '<table><thead><tr><th>Nº</th><th>Mesa</th><th>Hora</th><th class="num">Pratos</th><th class="num">Total</th></tr></thead><tbody>' +
+      rel.pedidos.map(p => '<tr><td>' + p.numero + '</td><td>Mesa ' + p.mesa + '</td><td>' +
+        esc(p.hora || '—') + '</td><td class="num">' + p.pratos +
+        '</td><td class="num">' + reais(p.total) + '</td></tr>').join('') + '</tbody></table>'
+    : '<p>Nenhum pedido concluído ainda.</p>';
+  document.getElementById('conteudo').innerHTML = html;
+}
+
+function csvNum(v){ return (v||0).toFixed(2).replace('.', ','); }
+function csvTexto(t){ return '"' + String(t || '').replace(/"/g, '""') + '"'; }
+
+function salvarCsv(){
+  if (!rel) return;
+  const linhas = [];
+  linhas.push('Relatório do dia;' + rel.dataHoje);
+  linhas.push('Total vendido;' + csvNum(rel.totalVendido));
+  linhas.push('Pedidos;' + rel.qtdPedidos);
+  linhas.push('Ticket médio;' + csvNum(rel.ticketMedio));
+  linhas.push('');
+  linhas.push('Item;Quantidade;Total (R$)');
+  rel.itens.forEach(i => linhas.push(csvTexto(i.nome) + ';' + i.qtd + ';' + csvNum(i.total)));
+  linhas.push('');
+  linhas.push('Mesa;Pedidos;Total (R$)');
+  rel.mesas.forEach(m => linhas.push(m.mesa + ';' + m.pedidos + ';' + csvNum(m.total)));
+  linhas.push('');
+  linhas.push('Pedido;Mesa;Hora;Pratos;Total (R$)');
+  rel.pedidos.forEach(p => linhas.push(p.numero + ';' + p.mesa + ';' +
+    csvTexto(p.hora || '') + ';' + p.pratos + ';' + csvNum(p.total)));
+  const blob = new Blob(['\ufeff' + linhas.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  const hoje = new Date();
+  const nome = 'relatorio-' + hoje.getFullYear() + '-' +
+    String(hoje.getMonth()+1).padStart(2,'0') + '-' +
+    String(hoje.getDate()).padStart(2,'0') + '.csv';
+  a.href = URL.createObjectURL(blob);
+  a.download = nome;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  document.getElementById('msg').textContent = '💾 Relatório salvo: ' + nome;
+}
+
+function fecharDia(){
+  if (!rel) return;
+  if (!confirm('Fechar o dia?\n\nIsso APAGA os ' + rel.qtdPedidos +
+      ' pedidos concluídos do relatório (total ' + reais(rel.totalVendido) +
+      ').\n\nSalve ou imprima o relatório ANTES. Pedidos pendentes não são apagados.'))
+    return;
+  const removidos = concluidos.length;
+  concluidos = [];
+  desenharRelatorio();
+  document.getElementById('msg').textContent =
+    '🌙 Dia fechado: ' + removidos + ' pedidos concluídos arquivados/apagados. Amanhã começa do zero.';
+}
+
+desenharCardapio();
+desenharRelatorio();
+</script>
+</body>
+</html>
